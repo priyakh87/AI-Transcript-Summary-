@@ -1,21 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Manrope, Space_Grotesk } from "next/font/google";
 import "./globals.scss";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const manrope = Manrope({
+  variable: "--font-body",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-display",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "AI Transcript Summary",
+  title: "Transcript Summary",
   description:
-    "Turn meeting, lecture and podcast transcripts into executive summaries, bullet points or action items with Google Gemini.",
+    "Paste a transcript and generate clear summaries, bullet points, or action items in seconds.",
 };
 
 export default function RootLayout({
@@ -25,8 +25,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang='en'>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${manrope.variable} ${spaceGrotesk.variable}`}>
         {children}
       </body>
     </html>

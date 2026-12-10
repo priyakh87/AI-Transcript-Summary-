@@ -184,7 +184,7 @@ export default function Home() {
       <div className='page__content'>
         <section className='hero'>
           <div className='hero__copy'>
-            <span className='eyebrow'>Transcript -&gt; Summary</span>
+            <span className='eyebrow'>Transcript → Summary</span>
             <h1>Paste a transcript. Get clarity in seconds.</h1>
             <p>
               Turn long transcripts into executive summaries, crisp bullet
@@ -213,7 +213,7 @@ export default function Home() {
               </div>
               <div className='stat-card'>
                 <strong>Private by default</strong>
-                <span>No transcript storage</span>
+                <span>Not stored by this app</span>
               </div>
             </div>
           </div>
@@ -416,10 +416,14 @@ export default function Home() {
         <footer className='footer'>
           <span>
             Powered by{" "}
-            {meta.provider === "huggingface"
-              ? "Hugging Face"
-              : "Gemini 2.0 Flash"}{" "}
-            via /api/summarize.
+            {meta.provider === "huggingface" ? "Hugging Face" : "Google Gemini"}
+            {" · "}Built by{" "}
+            <a
+              href='https://github.com/priyakh87'
+              target='_blank'
+              rel='noopener noreferrer'>
+              Priya Khanna
+            </a>
           </span>
           <span>Built for solo founders and lean teams.</span>
         </footer>

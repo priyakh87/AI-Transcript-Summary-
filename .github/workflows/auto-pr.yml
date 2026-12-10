@@ -26,3 +26,4 @@ jobs:
             EXISTING=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
           fi
           gh pr merge "$EXISTING" --auto --squash --delete-branch || echo "Auto-merge not enabled yet (see repo settings)."
+          

@@ -1,0 +1,29 @@
+name: Auto PR to main
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Open PR if none exists, then enable auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          EXISTING=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
+          if [ -z "$EXISTING" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "$(git log -1 --pretty=%s)" \
+              --body "Automatically opened for branch \`$BRANCH\`. Review the changes and checks before merging."
+            EXISTING=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
+          fi
+          gh pr merge "$EXISTING" --auto --squash --delete-branch || echo "Auto-merge not enabled yet (see repo settings)."
+          

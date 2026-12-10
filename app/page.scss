@@ -336,6 +336,26 @@
   list-style: disc;
 }
 
+.output-list--actions {
+  padding-left: 0;
+  list-style: none;
+}
+
+.output-list--actions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.action-checkbox {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin-top: 3px;
+  border: 1.5px solid var(--brand-dark);
+  border-radius: 4px;
+}
+
 .meta-line {
   margin-top: 12px;
   color: var(--muted);

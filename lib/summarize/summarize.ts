@@ -5,14 +5,14 @@ import { getCachedSummary, setCachedSummary } from "./cache";
 import { chunkTranscript } from "./chunk";
 import type { Mode } from "./types";
 
-async function summarizePrompt(prompt: string, text: string) {
+async function summarizePrompt(prompt: string) {
   const key = crypto.createHash("sha256").update(prompt).digest("hex");
   const cached = getCachedSummary(key);
   if (cached) {
     return cached;
   }
 
-  const result = await summarizeWithFallback(prompt, text);
+  const result = await summarizeWithFallback(prompt);
   setCachedSummary(key, result.summary, result.provider);
   return result;
 }
@@ -21,7 +21,7 @@ export async function summarizeTranscript(text: string, mode?: Mode) {
   const chunks = chunkTranscript(text);
   if (chunks.length <= 1) {
     const prompt = buildPrompt(text, mode);
-    return summarizePrompt(prompt, text);
+    return summarizePrompt(prompt);
   }
 
   const partials = [];
@@ -29,13 +29,13 @@ export async function summarizeTranscript(text: string, mode?: Mode) {
 
   for (const chunk of chunks) {
     const prompt = buildPrompt(chunk, mode);
-    const result = await summarizePrompt(prompt, chunk);
+    const result = await summarizePrompt(prompt);
     partials.push(result.summary);
     provider = result.provider;
   }
 
   const combinePrompt = buildCombinePrompt(partials, mode);
-  const combined = await summarizePrompt(combinePrompt, partials.join("\n\n"));
+  const combined = await summarizePrompt(combinePrompt);
 
   return {
     summary: combined.summary,

@@ -13,6 +13,16 @@ type SummaryMeta = {
   provider?: "gemini" | "huggingface";
 };
 
+type CachedSummary = {
+  summary: string;
+  meta: SummaryMeta;
+  expiresAt: number;
+};
+
+const CACHE_STORAGE_KEY = "ai-transcript-summary-cache-v1";
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+const CACHE_MAX_ENTRIES = 20;
+
 const EXAMPLE = `Speaker 1: Today we need to finalize the launch timeline.
 Speaker 2: Frontend is 80% done; remaining work is testing and localization.
 Speaker 1: Backend APIs are stable. We should add monitoring and rate limits.
@@ -36,6 +46,43 @@ const EXAMPLES = [
   },
 ];
 
+function parseListItems(summary: string, mode: "bullets" | "actions") {
+  const itemMarker =
+    mode === "actions" ? /^-\s*\[[ xX]\]\s*/ : /^[-*•]\s+/;
+  const inlineSeparator =
+    mode === "actions"
+      ? /\s+(?=-\s*\[[ xX]\]\s+)/
+      : /\s+(?=[-*•]\s+)/;
+
+  const lines = summary
+    .replace(/\r/g, "")
+    .split("\n")
+    .flatMap((line) => line.trim().split(inlineSeparator))
+    .map((line) => line.trim().replace(itemMarker, "").trim())
+    .filter(Boolean);
+
+  if (mode === "bullets" && lines.length === 1) {
+    return (
+      summary.match(/[^.!?]+[.!?]*/g)
+        ?.map((line) => line.trim())
+        .filter(Boolean) || lines
+    );
+  }
+
+  return lines;
+}
+
+function isCachedSummary(value: unknown): value is CachedSummary {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Partial<CachedSummary>;
+  return (
+    typeof entry.summary === "string" &&
+    typeof entry.expiresAt === "number" &&
+    !!entry.meta &&
+    typeof entry.meta === "object"
+  );
+}
+
 export default function Home() {
   const [mode, setMode] = useState<Mode>("executive");
   const [text, setText] = useState(EXAMPLE);
@@ -45,10 +92,9 @@ export default function Home() {
   const [error, setError] = useState<string>("");
   const [meta, setMeta] = useState<SummaryMeta>({});
   const [cacheHit, setCacheHit] = useState(false);
-  const cacheRef = useRef<Map<string, { summary: string; meta: SummaryMeta }>>(
-    new Map(),
-  );
-  const initialRender = useRef(true);
+  const [cacheReady, setCacheReady] = useState(false);
+  const cacheRef = useRef<Map<string, CachedSummary>>(new Map());
+  const requestRef = useRef<AbortController | null>(null);
 
   const charCount = text.length;
 
@@ -69,7 +115,50 @@ export default function Home() {
     return `${mode}::${text.trim()}`;
   }, [mode, text]);
 
+  const persistCache = useCallback((cache: Map<string, CachedSummary>) => {
+    try {
+      const entries = Array.from(cache.entries()).slice(-CACHE_MAX_ENTRIES);
+      window.localStorage.setItem(
+        CACHE_STORAGE_KEY,
+        JSON.stringify(entries),
+      );
+    } catch (error) {
+      console.warn("Unable to persist summary cache.", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(CACHE_STORAGE_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (!Array.isArray(parsed)) {
+          throw new Error("Stored summary cache is not an array.");
+        }
+
+        const now = Date.now();
+        const validEntries = parsed.filter(
+          (entry): entry is [string, CachedSummary] =>
+            Array.isArray(entry) &&
+            typeof entry[0] === "string" &&
+            isCachedSummary(entry[1]) &&
+            entry[1].expiresAt > now,
+        );
+        cacheRef.current = new Map(validEntries.slice(-CACHE_MAX_ENTRIES));
+      }
+    } catch (error) {
+      console.warn("Unable to read summary cache.", error);
+      window.localStorage.removeItem(CACHE_STORAGE_KEY);
+    } finally {
+      setCacheReady(true);
+    }
+  }, []);
+
   const onGenerate = useCallback(async () => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+
     setError("");
     setSummary("");
     setCacheHit(false);
@@ -78,8 +167,8 @@ export default function Home() {
     try {
       const cached = cacheRef.current.get(cacheKey);
       if (cached) {
-        setMeta(cached.meta || {});
-        setSummary(cached.summary || "");
+        setMeta(cached.meta);
+        setSummary(cached.summary);
         setCacheHit(true);
         return;
       }
@@ -88,6 +177,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode, text }),
+        signal: controller.signal,
       });
 
       if (!res.ok) {
@@ -116,13 +206,18 @@ export default function Home() {
       cacheRef.current.set(cacheKey, {
         summary: data.summary || "",
         meta: nextMeta,
+        expiresAt: Date.now() + CACHE_TTL_MS,
       });
+      persistCache(cacheRef.current);
     } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       setError(e instanceof Error ? e.message : "Request failed.");
     } finally {
-      setLoading(false);
+      if (requestRef.current === controller) {
+        setLoading(false);
+      }
     }
-  }, [cacheKey, mode, text]);
+  }, [cacheKey, mode, persistCache, text]);
 
   const onDownload = useCallback(() => {
     if (!summary) return;
@@ -147,37 +242,39 @@ export default function Home() {
     }
   }, []);
 
-  const bulletItems = useMemo(() => {
-    if (mode !== "bullets") return [];
-    const lines = summary
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const hasBullets = lines.some((line) => /^[-*]/.test(line));
-    const rawItems = hasBullets
-      ? lines.map((line) => line.replace(/^[-*\\u2022]\\s*/, ""))
-      : (summary.match(/[^.!?]+[.!?]*/g) || [])
-          .map((line) => line.trim())
-          .filter(Boolean);
-    return rawItems;
+  const listItems = useMemo(() => {
+    if (mode === "executive") return [];
+    return parseListItems(summary, mode);
   }, [mode, summary]);
 
   useEffect(() => {
-    if (initialRender.current) {
-      initialRender.current = false;
+    setSummary("");
+    setError("");
+    setMeta({});
+    setCacheHit(false);
+  }, [cacheKey]);
+
+  useEffect(() => {
+    if (text.trim().length < 30) {
+      requestRef.current?.abort();
       return;
     }
 
-    if (text.trim().length < 30) {
-      return;
-    }
+    if (!cacheReady) return;
 
     const timer = setTimeout(() => {
       void onGenerate();
     }, 700);
 
-    return () => clearTimeout(timer);
-  }, [mode, text, onGenerate]);
+    return () => {
+      clearTimeout(timer);
+      requestRef.current?.abort();
+    };
+  }, [cacheReady, mode, text, onGenerate]);
+
+  useEffect(() => {
+    return () => requestRef.current?.abort();
+  }, []);
 
   return (
     <main className='page'>
@@ -340,10 +437,21 @@ export default function Home() {
                     <div className='skeleton-line' />
                   </div>
                 ) : summary ? (
-                  mode === "bullets" && bulletItems.length ? (
-                    <ul className='output-list'>
-                      {bulletItems.map((item, index) => (
-                        <li key={`${item}-${index}`}>{item}</li>
+                  listItems.length ? (
+                    <ul
+                      className={`output-list ${
+                        mode === "actions" ? "output-list--actions" : ""
+                      }`}>
+                      {listItems.map((item, index) => (
+                        <li key={`${item}-${index}`}>
+                          {mode === "actions" ? (
+                            <span
+                              className='action-checkbox'
+                              aria-hidden='true'
+                            />
+                          ) : null}
+                          <span>{item}</span>
+                        </li>
                       ))}
                     </ul>
                   ) : (

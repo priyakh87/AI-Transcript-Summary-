@@ -3,9 +3,9 @@ import type { Mode } from "./types";
 export function buildPrompt(text: string, mode?: Mode) {
   const instruction =
     mode === "bullets"
-      ? "Summarize the transcript into clear bullet points. Keep it concise. Each line must start with a bullet (e.g., '- ')."
+      ? "Summarize the transcript into 4-8 clear bullet points. Include every distinct key point, decision, and action. Return exactly one bullet per line, starting with '- '. Do not add headings, numbering, or prose."
       : mode === "actions"
-      ? "Extract concrete action items. Use a checklist format."
+      ? "Extract every concrete action item from the transcript. Return one action per line, starting with '- [ ] '. Include the task and any stated owner or deadline when available. Do not add headings, explanations, or prose."
       : "Write a concise executive summary of the transcript.";
 
   return `${instruction}
@@ -24,9 +24,9 @@ ${text}`;
 export function buildCombinePrompt(summaries: string[], mode?: Mode) {
   const instruction =
     mode === "bullets"
-      ? "Combine the partial summaries into concise bullet points."
+      ? "Combine the partial summaries into 4-8 concise bullet points. Include every distinct key point, decision, and action. Return exactly one bullet per line, starting with '- '. Do not add headings, numbering, or prose."
       : mode === "actions"
-      ? "Combine the partial summaries into a single action checklist."
+      ? "Combine the partial summaries into one action checklist. Include every concrete action, owner, and deadline when available. Return one action per line, starting with '- [ ] '. Do not add headings, explanations, or prose."
       : "Combine the partial summaries into a concise executive summary.";
 
   return `${instruction}

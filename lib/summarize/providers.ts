@@ -34,7 +34,7 @@ export async function summarizeWithGemini(prompt: string): Promise<string> {
     headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.3, maxOutputTokens: 450 },
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1200 },
     }),
   });
 
@@ -112,7 +112,6 @@ export async function summarizeWithHuggingFace(text: string): Promise<string> {
 
 export async function summarizeWithFallback(
   prompt: string,
-  text: string,
 ): Promise<ProviderResult> {
   try {
     const summary = await summarizeWithGemini(prompt);
@@ -121,7 +120,7 @@ export async function summarizeWithFallback(
     if (!process.env.HUGGINGFACE_API_KEY) {
       throw err;
     }
-    const summary = await summarizeWithHuggingFace(text);
+    const summary = await summarizeWithHuggingFace(prompt);
     return { summary, provider: "huggingface" };
   }
 }

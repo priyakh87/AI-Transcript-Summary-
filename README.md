@@ -1,6 +1,10 @@
-# 🤖 AI Transcript MVP
+# 🤖 AI Transcript Summary
 
-An intelligent transcript summarization tool that transforms meeting notes and transcripts into actionable insights using Google's Gemini 2.0 Flash model.
+**Live demo:** _coming soon_
+
+<!-- Add a screenshot: ![AI Transcript Summary](./public/screenshot.png) -->
+
+An intelligent transcript summarization tool that transforms meeting notes and transcripts into actionable insights using Google Gemini.
 
 ## ✨ Features
 
@@ -12,7 +16,7 @@ An intelligent transcript summarization tool that transforms meeting notes and t
 - **Real-time Processing**: Fast summarization with latency tracking
 - **Token Usage Metrics**: View input/output token counts
 - **Modern UI**: Clean interface built with Tailwind CSS
-- **Optimized Performance**: Powered by Gemini 2.0 Flash for speed
+- **Optimized Performance**: Powered by Gemini Flash for speed (model is configurable)
 - **Graceful Fallback**: Uses Hugging Face if Gemini is unavailable
 - **In-memory Caching**: Avoids repeat API calls for the same transcript
 - **Character Limit**: Supports transcripts up to 12,000 characters
@@ -29,7 +33,7 @@ An intelligent transcript summarization tool that transforms meeting notes and t
 1. Clone the repository:
 ```bash
 git clone <your-repo-url>
-cd ai-transcript-mvp
+cd AI-Transcript-Summary-
 ```
 
 2. Install dependencies:
@@ -41,6 +45,8 @@ npm install
 ```bash
 GEMINI_API_KEY=your_api_key_here
 HUGGINGFACE_API_KEY=your_hf_api_key_here
+# Optional: override the Gemini model (default: gemini-3.6-flash)
+# GEMINI_MODEL=gemini-3.6-flash
 # Optional: override default HF model
 # HF_SUMMARY_MODEL=google/flan-t5-base
 # Optional: cache controls
@@ -69,10 +75,10 @@ npm run dev
 
 ## 🛠️ Tech Stack
 
-- **Framework**: [Next.js 15](https://nextjs.org) with App Router
+- **Framework**: [Next.js 16](https://nextjs.org) with App Router
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS
-- **AI Model**: Google Gemini 2.0 Flash (primary) + Hugging Face (fallback)
+- **AI Model**: Google Gemini Flash (primary, `gemini-3.6-flash` by default) + Hugging Face (fallback)
 - **Font**: Geist by Vercel
 
 ## 📝 API Endpoints

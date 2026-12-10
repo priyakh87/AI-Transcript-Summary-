@@ -51,7 +51,14 @@ export async function POST(req: Request) {
       provider,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : "Server error.";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    // Log the provider's details on the server, but show visitors a plain message.
+    console.error("Summarize failed:", err);
+    return NextResponse.json(
+      {
+        error:
+          "Couldn't generate a summary right now. Please try again in a moment.",
+      },
+      { status: 500 },
+    );
   }
 }

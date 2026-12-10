@@ -1,5 +1,19 @@
 type Provider = "gemini" | "huggingface";
 
+// gemini-2.0-flash was shut down on 1 June 2026. Default to Google's
+// recommended replacement and allow overriding it without a code change.
+const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
+
+type GeminiResponse = {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  error?: { message?: string };
+};
+
+type HuggingFaceItem = { summary_text?: string; generated_text?: string };
+type HuggingFaceResponse =
+  | HuggingFaceItem[]
+  | (HuggingFaceItem & { error?: string; message?: string });
+
 export type ProviderResult = {
   summary: string;
   provider: Provider;
@@ -11,12 +25,13 @@ export async function summarizeWithGemini(prompt: string): Promise<string> {
     throw new Error("Missing GEMINI_API_KEY.");
   }
 
-  const model = "gemini-2.0-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
+  // Send the key in a header rather than the URL so it never appears in logs.
   const resp = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 450 },
@@ -24,7 +39,7 @@ export async function summarizeWithGemini(prompt: string): Promise<string> {
   });
 
   const raw = await resp.text();
-  let json: any = null;
+  let json: GeminiResponse | null = null;
   try {
     json = JSON.parse(raw);
   } catch {
@@ -41,7 +56,7 @@ export async function summarizeWithGemini(prompt: string): Promise<string> {
 
   const summary =
     json?.candidates?.[0]?.content?.parts
-      ?.map((p: any) => p?.text)
+      ?.map((p) => p?.text ?? "")
       .join("")
       ?.trim() || "";
 
@@ -52,7 +67,9 @@ export async function summarizeWithGemini(prompt: string): Promise<string> {
   return summary;
 }
 
-export async function summarizeWithHuggingFace(text: string): Promise<string> {
+export async function summarizeWithHuggingFace(
+  prompt: string,
+): Promise<string> {
   const apiKey = process.env.HUGGINGFACE_API_KEY;
   if (!apiKey) {
     throw new Error(
@@ -70,15 +87,17 @@ export async function summarizeWithHuggingFace(text: string): Promise<string> {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      inputs: text,
+      inputs: prompt,
       parameters: { max_new_tokens: 200, temperature: 0.2 },
     }),
   });
 
-  const json = await resp.json();
+  const json = (await resp.json()) as HuggingFaceResponse;
 
   if (!resp.ok) {
-    const msg = json?.error || json?.message || "Hugging Face API error.";
+    const msg =
+      (!Array.isArray(json) && (json?.error || json?.message)) ||
+      "Hugging Face API error.";
     throw new Error(msg);
   }
 
@@ -95,7 +114,6 @@ export async function summarizeWithHuggingFace(text: string): Promise<string> {
 
 export async function summarizeWithFallback(
   prompt: string,
-  text: string,
 ): Promise<ProviderResult> {
   try {
     const summary = await summarizeWithGemini(prompt);
@@ -104,7 +122,7 @@ export async function summarizeWithFallback(
     if (!process.env.HUGGINGFACE_API_KEY) {
       throw err;
     }
-    const summary = await summarizeWithHuggingFace(text);
+    const summary = await summarizeWithHuggingFace(prompt);
     return { summary, provider: "huggingface" };
   }
 }
